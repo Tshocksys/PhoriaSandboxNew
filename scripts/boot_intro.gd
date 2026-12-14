@@ -1,5 +1,10 @@
 extends Control
 func _ready()->void:
+	# Release templates disable scene-path overrides. This explicit self-check
+	# exercises the packaged native engine without changing the normal boot.
+	if OS.get_name()=="Linux" and "--verify-linux-skate" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://linux_skate_check.tscn")
+		return
 	var black:=ColorRect.new();black.color=Color.BLACK;add_child(black);black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center:=CenterContainer.new();add_child(center);center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var stack:=VBoxContainer.new();stack.alignment=BoxContainer.ALIGNMENT_CENTER;center.add_child(stack)
