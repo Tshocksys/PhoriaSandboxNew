@@ -80,7 +80,7 @@ jobs:
           import re
           for folder in ('main-project','arm32-project'):
               p=Path(folder)/'export_presets.cfg'
-              s=re.sub(r'^version/code=\d+', 'version/code=49', p.read_text(), flags=re.M)
+              s=re.sub(r'^version/code=\d+', 'version/code=50', p.read_text(), flags=re.M)
               s=re.sub(r'^gradle_build/(?:min_sdk|target_sdk)\s*=.*\n?', '', s, flags=re.M)
               p.write_text(s)
               p=Path(folder)/'project.godot'
@@ -209,3 +209,4 @@ jobs:
           test -s out/DeliriumSandbox-v3.1-Animator-arm32.apk
           test -s out/DeliriumSandbox-v3.1-Animator-arm64.apk
           test -s out/DeliriumSandbox-v3.1-Animator-Windows-x64.zip
+
