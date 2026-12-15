@@ -1,3 +1,4 @@
+# Originally made by R_4d.
 extends Control
 func _ready()->void:
 	# Release templates disable scene-path overrides. This explicit self-check

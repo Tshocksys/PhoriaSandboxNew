@@ -1,3 +1,4 @@
+# Originally made by R_4d.
 extends Node3D
 ## Godot displays native Delirium transforms. There are NO Godot rigid bodies for Homer.
 const PhysicalBinding = preload("res://scripts/physical_binding.gd")
@@ -3084,6 +3085,9 @@ func _apply_parameter() -> void:
 	_choose_parameter(parameter_picker.selected)
 
 func _build_ui() -> void:
+	var signature := SceneSignature.new()
+	signature.name = "SceneSignature"
+	add_child(signature)
 	hud = CanvasLayer.new(); add_child(hud)
 	var root := Control.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.add_child(root)
 	ui_root = root
@@ -5368,3 +5372,41 @@ func _sdk_animal_restore_stand()->void:
 	runtime.animal_move(id,Vector3.ZERO)
 	_set_status(str(runtime.animal_upstream_task(id,"stand")))
 
+
+class SceneSignature extends CanvasLayer:
+	## Originally made by R_4d.
+	## Persistent, click-through project credit, independent of scene and HUD visibility.
+	const ORIGINAL_AUTHOR := "R_4d"
+	const SOURCE_NOTICE := "Originally made by R_4d."
+	const WATERMARK := "made by R_4d"
+	var credit: Label
+
+	func _ready() -> void:
+		layer = 120
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		credit = Label.new()
+		credit.name = "OriginalCreatorCredit"
+		credit.text = WATERMARK
+		credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		credit.focus_mode = Control.FOCUS_NONE
+		credit.add_theme_font_size_override("font_size",14)
+		credit.add_theme_color_override("font_color",Color(1,1,1,0.74))
+		credit.add_theme_color_override("font_outline_color",Color(0,0,0,0.88))
+		credit.add_theme_constant_override("outline_size",2)
+		add_child(credit)
+		get_viewport().size_changed.connect(_layout)
+		_layout()
+
+	func _layout() -> void:
+		var view_size := get_viewport().get_visible_rect().size
+		var inset := Vector2(14,12)
+		# Keep the corner credit clear of mobile cutouts and system navigation insets.
+		if OS.has_feature("android") or OS.has_feature("ios"):
+			var screen := Vector2(DisplayServer.screen_get_size())
+			var safe := DisplayServer.get_display_safe_area()
+			if screen.x > 0 and screen.y > 0 and safe.has_area():
+				var right := maxf(0,screen.x-float(safe.end.x))
+				var bottom := maxf(0,screen.y-float(safe.end.y))
+				inset += Vector2(right,bottom)*view_size/screen
+		credit.size = credit.get_minimum_size()
+		credit.position = (view_size-credit.size-inset).max(Vector2.ZERO)

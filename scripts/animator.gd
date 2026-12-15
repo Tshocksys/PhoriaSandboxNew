@@ -1,3 +1,4 @@
+# Originally made by R_4d.
 extends RefCounted
 ## Scene timeline. Native pose keys freeze actors without replacing their solver;
 ## physics keys hand the interpolated state/velocity back to Delirium.
