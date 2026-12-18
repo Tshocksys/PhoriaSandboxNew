@@ -25,6 +25,8 @@ static func _walk(node: Variant, row: Array, inherited: float, depth: int, count
 	if not (w is int or w is float) or not is_finite(float(w)) or float(w) < 0.0 or float(w) > 1.0:
 		return false
 	var effective: float = inherited * float(w)
+	if node.get("kind") == "native":
+		return node.get("params",{}) is Dictionary
 	if node.get("kind") == "behavior":
 		var lane: Variant = node.get("lane")
 		# JSON numbers are floats; accept exact integer IDs only.
@@ -55,3 +57,20 @@ static func compile(profile: Variant) -> PackedFloat32Array:
 			return PackedFloat32Array()
 		result.append_array(PackedFloat32Array(row))
 	return result
+
+
+static func _native_nodes(node:Dictionary, inherited:float, row:Array)->void:
+	var weight:float=inherited*float(node.weight)
+	if weight<=0.0:return
+	if node.kind=="native":
+		row.append({"name":node.name,"params":node.get("params",{})})
+	elif node.kind=="group":
+		for child in node.children:_native_nodes(child,weight,row)
+
+static func program(profile:Dictionary)->String:
+	var rows:Array=[]
+	for root in profile.states:
+		var row:Array=[]
+		_native_nodes(root,1.0,row)
+		rows.append(row)
+	return JSON.stringify(rows)

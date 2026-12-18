@@ -6,6 +6,12 @@ class MockRuntime:
 	extends RefCounted
 	var supports := true
 	var calls: Array = []
+	var programs:Array=[]
+	func behavior_count()->int:return 2
+	func behavior_name(i:int)->String:return ["armsWindmillAdaptive","stayUpright"][i]
+	func network_program_support()->bool:return supports
+	func network_program(id:int,program:String)->int:
+		programs.append([id,program]);return 0
 	func network_layers_support() -> bool:return supports
 	func network_layers(id: int, weights: PackedFloat32Array) -> int:
 		calls.append([id,weights])
@@ -49,10 +55,17 @@ func _run() -> void:
 	host.add_child(editor)
 	editor.build(host)
 	check(editor.tree.get_root()!=null,"editor created")
+	check(editor.graph.visible and not editor.tree.visible,"visible node graph replaces text-only tree")
+	check(editor.graph_states.size()==5 and editor.graph.get_connection_list().size()==15,"five states and actual nine-lane layered connections")
+	editor._poll()
+	check(editor.active_state==1,"live native state selects Disturbed")
 	editor._add_group()
 	check(editor.path.size()==1 and editor._node_at(editor.path).kind=="group","add nested group")
 	editor._add_behavior()
-	check(editor.path.size()==2 and editor._node_at(editor.path).kind=="behavior","insert native behavior")
+	check(editor.path.size()==2 and editor._node_at(editor.path).kind=="native","insert native behavior")
+	check(not editor.name_edit.editable,"native identity cannot be renamed")
+	check(editor._node_at(editor.path).name=="armsWindmillAdaptive","catalog identity")
+	check(JSON.parse_string(Profile.program(editor.profile))[0][0].name=="armsWindmillAdaptive","native program row")
 	editor.weight_edit.value=0.4
 	check(is_equal_approx(editor._node_at(editor.path).weight,0.4),"weight editor")
 	editor._remove()

@@ -1,5 +1,5 @@
 extends VBoxContainer
-## Touch-friendly tree editor: nested layered containers and independent limb lanes.
+## Live state/layer graph; the native classifier remains authoritative.
 const Profile = preload("res://scripts/network_profile.gd")
 const SAVE_PATH = "user://delirium-network.json"
 var host: Node
@@ -7,10 +7,16 @@ var profile: Dictionary = Profile.default_profile()
 var state_index := 0
 var path: Array = []
 var tree: Tree
+var graph: GraphEdit
+var graph_states: Array[GraphNode] = []
+var graph_weights: Dictionary = {}
+var active_state := -1
 var status: Label
 var name_edit: LineEdit
 var weight_edit: SpinBox
 var picker: OptionButton
+var params_edit: LineEdit
+var change_button: Button
 var state_picker: OptionButton
 var remove_button: Button
 var add_group_button: Button
@@ -32,7 +38,7 @@ func build(owner: Node) -> void:
 	host = owner
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var title := Label.new()
-	title.text = "DELIRIUMNETWORK · LAYERS"
+	title.text = "DELIRIUMNETWORK"
 	title.add_theme_color_override("font_color",Color(0.53,0.35,0.84))
 	title.add_theme_font_size_override("font_size",18)
 	add_child(title)
@@ -54,13 +60,21 @@ func build(owner: Node) -> void:
 	tree.set_column_expand(1,false)
 	tree.set_column_custom_minimum_width(1,62)
 	add_child(tree)
+	tree.hide()
 	tree.item_selected.connect(_select)
+	graph=GraphEdit.new()
+	graph.custom_minimum_size=Vector2(280,390)
+	graph.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	graph.show_minimap_button=true
+	graph.minimap_enabled=true
+	graph.zoom=0.7
+	add_child(graph)
 	name_edit = LineEdit.new()
 	name_edit.placeholder_text = "Node name"
 	name_edit.max_length = 80
 	add_child(name_edit)
 	name_edit.text_submitted.connect(func(value: String):
-		if not syncing and not value.strip_edges().is_empty():
+		if not syncing and _node_at(path).kind=="group" and not value.strip_edges().is_empty():
 			_node_at(path).name=value.strip_edges();_refresh_tree())
 	weight_edit = SpinBox.new()
 	weight_edit.min_value=0.0;weight_edit.max_value=1.0;weight_edit.step=0.05
@@ -71,10 +85,21 @@ func build(owner: Node) -> void:
 		if not syncing:
 			_node_at(path).weight=v
 			var item := tree.get_selected()
-			if item != null: item.set_text(1,"%.2f" % v))
+			if item != null: item.set_text(1,"%.2f" % v)
+			var key:=str(path)
+			if graph_weights.has(key):graph_weights[key].text="Weight %.2f" % v)
 	picker = OptionButton.new()
-	for i in Profile.LANES.size():picker.add_item(Profile.LANES[i],i)
+	if host.runtime!=null:
+		for i in host.runtime.behavior_count():picker.add_item(host.runtime.behavior_name(i),i)
 	add_child(picker)
+	change_button=_button(self,"Change selected behavior",_change_behavior)
+	params_edit=LineEdit.new()
+	params_edit.placeholder_text='Parameters (JSON object)'
+	add_child(params_edit)
+	params_edit.text_submitted.connect(func(value:String):
+		var parsed:Variant=JSON.parse_string(value)
+		if _node_at(path).kind=="native" and parsed is Dictionary:_node_at(path).params=parsed
+		else:status.text="Enter a JSON parameter object.")
 	add_group_button=_button(self,"+ Layered container",_add_group)
 	add_behavior_button=_button(self,"+ Native behavior",_add_behavior)
 	remove_button=_button(self,"Remove selected node",_remove)
@@ -116,7 +141,86 @@ func _refresh_tree() -> void:
 	tree.clear()
 	_append_tree(profile.states[state_index],null,[])
 	syncing=false
+	_refresh_graph()
 	_sync_inspector()
+
+# Connections mirror native state classification and the selected state's actual
+# nested profile. State transitions are selected by the SDK's physical sensors,
+# not by an editable host-side imitation.
+func _graph_node(node_name:String, title:String, at:Vector2, color:Color, left:bool, right:bool, caption:String) -> GraphNode:
+	var n:=GraphNode.new()
+	n.name=node_name
+	n.title=title
+	n.position_offset=at
+	n.custom_minimum_size=Vector2(180,76)
+	var panel:=StyleBoxFlat.new()
+	panel.bg_color=Color(0.10,0.13,0.19,0.97)
+	panel.border_color=color
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(5)
+	n.add_theme_stylebox_override("panel",panel)
+	var label:=Label.new()
+	label.text=caption
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size=Vector2(156,48)
+	n.add_child(label)
+	n.set_slot(0,left,0,color,right,0,color)
+	graph.add_child(n)
+	return n
+
+func _select_graph_state(index:int) -> void:
+	state_index=index
+	state_picker.select(index)
+	path=[]
+	_refresh_tree()
+
+func _select_graph_path(at:Array) -> void:
+	path=at.duplicate()
+	_sync_inspector()
+
+func _append_graph(n:Dictionary, at:Array, parent:GraphNode, depth:int, row:Array) -> void:
+	var color:=Color("a899ee") if n.kind=="group" else Color("79c6ec")
+	var node:=_graph_node("layer_"+str(row[0]),str(n.name),Vector2(490+depth*230,row[0]*110),color,true,n.kind=="group","")
+	row[0]+=1
+	var label:=node.get_child(0) as Label
+	label.text="Weight %.2f" % float(n.weight)
+	graph_weights[str(at)]=label
+	node.gui_input.connect(func(event:InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:_select_graph_path(at))
+	graph.connect_node(parent.name,0,node.name,0)
+	if n.kind=="group":
+		for i in n.children.size():
+			var sub:=at.duplicate()
+			sub.append(i)
+			_append_graph(n.children[i],sub,node,depth+1,row)
+
+func _refresh_graph() -> void:
+	if not is_instance_valid(graph):return
+	graph.clear_connections()
+	for n in graph.get_children():
+		if n is GraphNode:
+			graph.remove_child(n)
+			n.queue_free()
+	graph_states.clear()
+	graph_weights.clear()
+	var classifier:=_graph_node("classifier","Native state machine",Vector2(0,0),Color("e2b66c"),false,true,"Support · motion · contact")
+	var conditions:=["Supported, stable ≥ 0.2 s","Supported, not stable","No foot or body contact","Unsupported / body contact","Settled ≥ 0.35 s"]
+	for i in Profile.STATES.size():
+		var state_node:=_graph_node("state_"+str(i),Profile.STATES[i],Vector2(230,i*110),Color("8b7ac3"),true,true,conditions[i])
+		graph_states.append(state_node)
+		var idx:=i
+		state_node.gui_input.connect(func(event:InputEvent):
+			if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:_select_graph_state(idx))
+		graph.connect_node(classifier.name,0,state_node.name,0)
+	var selected_state:GraphNode=graph_states[state_index]
+	var row:Array=[0]
+	_append_graph(profile.states[state_index],[],selected_state,0,row)
+	_mark_live()
+
+func _mark_live() -> void:
+	for i in graph_states.size():
+		var n:=graph_states[i]
+		n.modulate=Color(0.76,1.0,0.78) if i==active_state else (Color.WHITE if i==state_index else Color(0.77,0.80,0.92))
 
 func _select() -> void:
 	if syncing:return
@@ -128,7 +232,11 @@ func _select() -> void:
 func _sync_inspector() -> void:
 	syncing=true
 	var n:=_node_at(path)
-	name_edit.text=str(n.name)
+	name_edit.text=str(n.name) if n.kind!="behavior" else Profile.LANES[int(n.lane)]
+	name_edit.editable=n.kind=="group"
+	change_button.disabled=n.kind!="native"
+	params_edit.visible=n.kind=="native"
+	params_edit.text=JSON.stringify(n.get("params",{}))
 	weight_edit.value=float(n.weight)
 	var is_group:bool=n.kind=="group"
 	add_group_button.disabled=not is_group or path.size()>=Profile.MAX_DEPTH
@@ -151,8 +259,14 @@ func _add_group() -> void:
 	_add({"kind":"group","name":"Layered container","weight":1.0,"children":[]})
 
 func _add_behavior() -> void:
-	var lane:=picker.get_selected_id()
-	_add({"kind":"behavior","name":Profile.LANES[lane],"lane":lane,"weight":1.0})
+	if picker.selected<0:return
+	_add({"kind":"native","name":picker.get_item_text(picker.selected),"params":{},"weight":1.0})
+
+func _change_behavior()->void:
+	if picker.selected<0 or _node_at(path).kind!="native":return
+	_node_at(path).name=picker.get_item_text(picker.selected)
+	_node_at(path).params={}
+	_refresh_tree()
 
 func _remove() -> void:
 	if path.is_empty():return
@@ -185,7 +299,7 @@ func _load() -> void:
 	status.text="Loaded. Apply to use it."
 
 func _available() -> bool:
-	return host!=null and host.runtime!=null and host.runtime.has_method("network_layers_support") and host.runtime.network_layers_support()
+	return host!=null and host.runtime!=null and host.runtime.has_method("network_layers_support") and host.runtime.network_layers_support() and host.runtime.has_method("network_program_support") and host.runtime.network_program_support()
 
 func _poll() -> void:
 	if not is_visible_in_tree():return
@@ -200,7 +314,9 @@ func _poll() -> void:
 	else:
 		var net:PackedFloat32Array=host.runtime.network_status(host.selected)
 		if net.size()==12:
-			status.text="Live: %s%s · arms %.2f / %.2f" % [Profile.STATES[clampi(int(net[0]),0,4)]," (yielded)" if net[10]>0.5 else "",net[2],net[3]]
+			active_state=clampi(int(net[0]),0,4)
+			_mark_live()
+			status.text="Live: %s%s · arms %.2f / %.2f" % [Profile.STATES[clampi(int(net[0]),0,4)]," (grabbing)" if net[10]>0.5 else "",net[2],net[3]]
 
 func _apply() -> void:
 	if not _available() or host.selected<0 or not host.agents.has(host.selected):return
@@ -208,10 +324,12 @@ func _apply() -> void:
 	if values.is_empty():
 		status.text="Invalid profile; nothing applied."
 		return
-	var result:int=host.runtime.network_layers(host.selected,values)
+	var result:int=host.runtime.network_program(host.selected,Profile.program(profile))
+	if result==0:result=host.runtime.network_layers(host.selected,values)
 	host._set_status("DeliriumNetwork layers applied to selected character." if result==0 else "Native network profile rejected.")
 
 func _reset() -> void:
 	if not _available() or host.selected<0 or not host.agents.has(host.selected):return
-	var result:int=host.runtime.network_layers(host.selected,PackedFloat32Array())
+	var result:int=host.runtime.network_program(host.selected,"[[],[],[],[],[]]")
+	if result==0:result=host.runtime.network_layers(host.selected,PackedFloat32Array())
 	host._set_status("Native network defaults restored." if result==0 else "Reset rejected.")
