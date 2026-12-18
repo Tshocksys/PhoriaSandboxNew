@@ -218,7 +218,7 @@ func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary)
 			if importance>best_score:
 				best_score=importance;best={"point":surface,"local":local,"index":entry["index"],"node":node,"look":near,"velocity":surface_vel,"time":sec,"gap":gap,"head":part==12,"closing":closing,"score":importance,"mass":entry["mass"],"moving":entry["moving"],"speed":surface_vel.length(),"part":part,"half":h,"source_center":t.origin}
 	return best
-func _edge(f:PackedFloat32Array)->Dictionary:
+func _edge(id:int,f:PackedFloat32Array)->Dictionary:
 	var chest:Vector3=_p(f,9);var pelvis:Vector3=_p(f,0)
 	var best:Dictionary={};var distance:float=grab_reach
 	for entry in host.static_boxes:
@@ -240,14 +240,25 @@ func _edge(f:PackedFloat32Array)->Dictionary:
 			var normal:Vector3=tangent.cross(Vector3.UP).normalized()
 			if normal.dot(point-t.origin)<0.0:normal=-normal
 			if normal.dot(chest-point)<-0.08:continue
-			var dist:float=minf(point.distance_to(_p(f,14)),point.distance_to(_p(f,18)))
+			# A visible ledge is not automatically reachable by both hands.
+			var arm_ok:Array[bool]=[false,false]
+			var dist:float=INF
+			for side in range(2):
+				var shoulder:int=14+side*4
+				if runtime.is_severed(id,shoulder) or runtime.is_severed(id,shoulder+1) or runtime.is_severed(id,shoulder+2):continue
+				var origin:Vector3=_p(f,shoulder)
+				var target:Vector3=a+d*clampf((origin-a).dot(d)/d.length_squared(),0.04,0.96)
+				var arm_length:float=origin.distance_to(_p(f,shoulder+1))+_p(f,shoulder+1).distance_to(_p(f,shoulder+2))
+				var gap:float=origin.distance_to(target)
+				arm_ok[side]=gap<=minf(grab_reach,arm_length*1.12)
+				if arm_ok[side]:dist=minf(dist,gap)
 			if dist<distance:
-				distance=dist;best={"a":a,"b":b,"point":point,"normal":normal,"node":node}
+				distance=dist;best={"a":a,"b":b,"point":point,"normal":normal,"node":node,"arms":arm_ok}
 	return best
 func _start_ledge(id:int,s:Dictionary,e:Dictionary)->bool:
 	var a:Vector3=e["a"];var b:Vector3=e["b"];var n:Vector3=e["normal"]
-	var left_arm:bool=not runtime.is_severed(id,14) and not runtime.is_severed(id,16)
-	var right_arm:bool=not runtime.is_severed(id,18) and not runtime.is_severed(id,20)
+	var left_arm:bool=bool(e.get("arms",[true,true])[0]) and not runtime.is_severed(id,14) and not runtime.is_severed(id,15) and not runtime.is_severed(id,16)
+	var right_arm:bool=bool(e.get("arms",[true,true])[1]) and not runtime.is_severed(id,18) and not runtime.is_severed(id,19) and not runtime.is_severed(id,20)
 	if not left_arm and not right_arm:return false
 	var cmd:String="grab start=true linegrab=true surfaceGrab=false useLeft="+str(left_arm).to_lower()+" useRight="+str(right_arm).to_lower()+" dontLetGo=true instanceIndex=-1 pos1="+_v(a)+" pos2="+_v(b)+" pos3="+_v(a)+" pos4="+_v(b)+" normalL="+_v(n)+" normalR="+_v(n)+" grabStrength=%.3f reachDistance=%.3f grabDist=1.0 grabHoldMaxTimer=5.0"%[grab_strength,grab_reach]
 	s["attempts"]=int(s["attempts"])+1;s["retry"]=0.45
@@ -260,11 +271,12 @@ func _ledge_tick(id:int,s:Dictionary,f:PackedFloat32Array,feet:bool,dt:float)->b
 	if e.is_empty():return false
 	e["age"]=float(e["age"])+dt
 	e["foot_time"]=float(e["foot_time"])+dt if feet else 0.0
-	if not is_instance_valid(e["node"]) or float(e["foot_time"])>0.18 or not ledge_enabled or float(e["age"])>5.0:
+	if not is_instance_valid(e["node"]) or float(e["foot_time"])>0.18 or not ledge_enabled or (runtime.has_method("network_lane_weight") and runtime.network_lane_weight(id,8)==0.0) or float(e["age"])>5.0:
 		_release_ledge(id,s);return false
 	var a:Vector3=e["a"];var b:Vector3=e["b"];var d:Vector3=b-a
-	var near_hand:bool=false
-	for hand in [16,20]:
+	var grip:int=runtime.grip_mask(id) if runtime.has_method("grip_mask") else -1
+	var near_hand:bool=grip>0
+	for hand in [16,20] if grip<0 else []:
 		if runtime.is_severed(id,hand):continue
 		var p:Vector3=_p(f,hand)
 		var q:Vector3=a+d*clampf((p-a).dot(d)/d.length_squared(),0.0,1.0)
@@ -960,8 +972,8 @@ func tick(dt:float)->void:
 			s["rearm_attempted"]=false;s["rebuilt"]=false
 		if _ledge_tick(id,s,f,feet,dt):
 			_yield_awareness(id,s,true);continue
-		if scan and ledge_enabled and (host.extra_flags&16)==0 and not feet and float(s["air"])>0.10 and vel.y<0.4 and int(s["attempts"])<2 and float(s["retry"])<=0.0 and (not runtime.is_severed(id,14) or not runtime.is_severed(id,18)):
-			var e:Dictionary=_edge(f)
+		if scan and ledge_enabled and (not runtime.has_method("network_lane_weight") or runtime.network_lane_weight(id,8)!=0.0) and (host.extra_flags&16)==0 and not feet and float(s["air"])>0.10 and vel.y<0.4 and int(s["attempts"])<2 and float(s["retry"])<=0.0 and (not runtime.is_severed(id,14) or not runtime.is_severed(id,18)):
+			var e:Dictionary=_edge(id,f)
 			if not e.is_empty():
 				_release_protection(id,s);_release_avoidance(id,s)
 				_clear_air_pose(id,s)

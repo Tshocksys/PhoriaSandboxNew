@@ -2,7 +2,7 @@ extends RefCounted
 ## Authoring profile for the native state's layered binding table.
 ## The existing native state machine selects the row; no host physics loop.
 const STATES = ["Idle", "Disturbed", "Airborne", "Fallen", "Get-up"]
-const LANES = ["Attention", "Left arm placement", "Right arm placement", "Left brace", "Right brace", "Shield", "Balance recovery"]
+const LANES = ["Attention", "Left arm placement", "Right arm placement", "Left brace", "Right brace", "Shield", "Balance recovery", "Windmill", "Ledge grab"]
 const MAX_NODES = 128
 const MAX_DEPTH = 8
 
@@ -13,7 +13,7 @@ static func default_profile() -> Dictionary:
 	var roots: Array = []
 	for state in STATES:
 		roots.append({"kind":"group","name":state,"weight":1.0,"children":children.duplicate(true)})
-	return {"version":1,"states":roots}
+	return {"version":2,"states":roots}
 
 static func _walk(node: Variant, row: Array, inherited: float, depth: int, count: Array) -> bool:
 	if not node is Dictionary or depth > MAX_DEPTH:
@@ -40,7 +40,7 @@ static func _walk(node: Variant, row: Array, inherited: float, depth: int, count
 	return true
 
 static func compile(profile: Variant) -> PackedFloat32Array:
-	if not profile is Dictionary or profile.get("version") != 1 or not profile.get("states") is Array or profile.states.size() != STATES.size():
+	if not profile is Dictionary or (profile.get("version") != 1 and profile.get("version") != 2) or not profile.get("states") is Array or profile.states.size() != STATES.size():
 		return PackedFloat32Array()
 	var result := PackedFloat32Array()
 	var count: Array = [0]
@@ -50,6 +50,7 @@ static func compile(profile: Variant) -> PackedFloat32Array:
 		var row: Array = []
 		row.resize(LANES.size())
 		row.fill(0.0)
+		if profile.version==1:row[7]=1.0;row[8]=1.0
 		if not _walk(root,row,1.0,0,count):
 			return PackedFloat32Array()
 		result.append_array(PackedFloat32Array(row))

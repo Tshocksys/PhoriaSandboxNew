@@ -30,13 +30,13 @@ func _initialize() -> void:call_deferred("_run")
 func _run() -> void:
 	var p:=Profile.default_profile()
 	var weights:=Profile.compile(p)
-	check(weights.size()==35,"default width")
-	check(weights.count(1.0)==35,"identity default")
+	check(weights.size()==45,"default width")
+	check(weights.count(1.0)==45,"identity default")
 	p.states[1].children=[{"kind":"group","name":"Arms","weight":0.5,"children":[{"kind":"behavior","name":"L brace","lane":3,"weight":0.5},{"kind":"behavior","name":"R brace","lane":4,"weight":0.8}]}]
 	weights=Profile.compile(p)
-	check(is_equal_approx(weights[10],0.25),"nested weights")
-	check(is_equal_approx(weights[11],0.4),"right independent")
-	check(weights[9]==0.0 and weights[3]==1.0,"unselected lanes/state")
+	check(is_equal_approx(weights[12],0.25),"nested weights")
+	check(is_equal_approx(weights[13],0.4),"right independent")
+	check(weights[11]==0.0 and weights[3]==1.0,"unselected lanes/state")
 	check(Profile.compile(JSON.parse_string(JSON.stringify(p)))==weights,"JSON round trip")
 	p.states[1].children[0].children[0].weight=2.0
 	check(Profile.compile(p).is_empty(),"invalid weight rejected")
@@ -58,7 +58,7 @@ func _run() -> void:
 	editor._remove()
 	check(editor.path.size()==1 and editor._node_at(editor.path).children.is_empty(),"delete node")
 	editor._apply()
-	check(host.runtime.calls.size()==1 and host.runtime.calls[0][0]==5 and host.runtime.calls[0][1].size()==35,"selected actor apply")
+	check(host.runtime.calls.size()==1 and host.runtime.calls[0][0]==5 and host.runtime.calls[0][1].size()==45,"selected actor apply")
 	editor._reset()
 	check(host.runtime.calls.size()==2 and host.runtime.calls[1][1].is_empty(),"reset payload")
 	host.runtime.supports=false
@@ -68,7 +68,7 @@ func _run() -> void:
 	if ClassDB.class_exists("DeliriumRuntime"):
 		var rt=ClassDB.instantiate("DeliriumRuntime")
 		check(rt.has_method("network_layers_support"),"native bridge registration")
-		check(not rt.network_layers_support(),"existing SDK explicitly unsupported")
+		check(rt.network_layers_support(),"compiled SDK exposes authored layers")
 		check(rt.network_layers(0,PackedFloat32Array())<0,"invalid actor rejected")
 	else:failures.append("native bridge not loaded")
 	print("Network editor: ",checks," checks, ",failures.size()," failures")

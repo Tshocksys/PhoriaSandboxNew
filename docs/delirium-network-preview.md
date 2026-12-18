@@ -1,27 +1,32 @@
-# DeliriumNetwork tab – stage 1 preview
+# DeliriumNetwork — native runtime integration
 
-The highlighted Network tab is in the existing side tab catalog, in both
-classic and outline UI. Pick one of the existing native states, add nested
-layered containers and native behavior lanes, change weights, delete nodes,
-save/load the profile in user://delirium-network.json, apply it to the
-selected character, or reset that character's native layer policy.
+The highlighted Network tab is available in both existing catalogs. Choose a
+native state, add nested layered containers and behavior lanes, edit weights,
+save/load a graph, apply to a character, or restore its native defaults.
 
-Group weights multiply down the tree. Multiple references to the same
-native lane use the greatest effective weight; omitted lanes compile to
-zero. A 5×7 table is validated before being sent to the native SDK, and
-each character has independent runtime weights. Invalid input never applies.
-The current runtime state and arm weights can be inspected while the tab
-is visible; polling is four times per second and no additional physics
-tick is performed.
+The SDK selects the active state from real support and motion. Group weights
+multiply; duplicate lanes use maximum effective weight. The version 2 profile
+compiles to 5 × 9 native weights (attention, independent arm placement and
+brace, shield, recovery, Windmill, Ledge grab). Version 1 profiles and 35-float
+native callers remain accepted. Per-actor tables survive native idle rearming.
 
-This is an authoring preview for existing native layer bindings, not a
-complete PHX graph editor. Custom transition edges, arbitrary behavior
-nodes and full Phoenix graph evaluation are still pending. Open Delirium++
-must be rebuilt with nm_agent_network_layers before Apply is enabled.
-Older SDKs explicitly report authoring-only mode, rather than pretending
-to apply a graph. No external Morpheme assets were added.
+Windmill is driven by airborne physical motion and yields to protection and
+other native tasks. Neutral idle adds no aim or wave. Ledge candidates need
+a walkable top and actual arm reach; native grip constraints replace proximity
+guessing when available. Weak brace retains the original balance controller and
+releases when the hazard or ownership ends. The native C bridge forwards the
+weights rather than simulating a second ragdoll. Linux live actor apply/read/reset
+was tested.
 
-Tests:
+The complete Phoenix evaluator and arbitrary transition graph editing are not
+implemented: this stage retains Delirium's five native states and existing
+actuators. Weak-brace and ledge weights act as enable gates, not independent
+continuous animation blends. No external Morpheme assets were included.
+
+The APK and Windows exports have not been gameplay-tested on real devices.
+Native hazard/animal smoke has one pre-existing intercept/cushion failure;
+frame-update, weak-brace release and the network tests pass.
+
 ```sh
 godot --headless --path . --script tests/network_editor_smoke.gd
 godot --headless --path . tests/network_tab_smoke.tscn
