@@ -122,7 +122,7 @@ jobs:
               assert {'libdelirium_room.so','libdelirium_studio.so','libdelirium_skate.so','libph_euphoria_runtime.so','libgodot_android.so'} <= {n.split('/')[-1] for n in libs}
           PY
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$tmp" | tee out/logs/arm64-manifest.log
-          grep -q "sdkVersion:'26'" out/logs/arm64-manifest.log
+          grep -q "sdkVersion:'23'" out/logs/arm64-manifest.log
           mv "$tmp" out/
       - name: Export ARM32 and verify native architecture
         if: steps.arm_import.outcome == 'success'
@@ -141,7 +141,7 @@ jobs:
               assert {'libdelirium_room.so','libdelirium_studio.so','libdelirium_skate.so','libgodot_android.so'} <= {n.split('/')[-1] for n in libs}
           PY
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$tmp" | tee out/logs/arm32-manifest.log
-          grep -q "sdkVersion:'26'" out/logs/arm32-manifest.log
+          grep -q "sdkVersion:'23'" out/logs/arm32-manifest.log
           mv "$tmp" out/
       - name: Export Windows x64 and package DLL dependencies
         if: steps.main_import.outcome == 'success'

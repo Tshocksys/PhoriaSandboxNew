@@ -17,7 +17,7 @@ set -o pipefail
 ndk="$sdk/ndk/28.1.13356709"
 tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nANDROID_NDK_HOME=%s\n' "$sdk" "$sdk" "$ndk" >> "$GITHUB_ENV"
-for spec in 'AARCH64_LINUX_ANDROID aarch64_linux_android aarch64-linux-android26' 'ARMV7_LINUX_ANDROIDEABI armv7_linux_androideabi armv7a-linux-androideabi26'; do
+for spec in 'AARCH64_LINUX_ANDROID aarch64_linux_android aarch64-linux-android23' 'ARMV7_LINUX_ANDROIDEABI armv7_linux_androideabi armv7a-linux-androideabi23'; do
  read -r upper lower target <<< "$spec"
  printf 'CARGO_TARGET_%s_LINKER=%s/%s-clang\nCC_%s=%s/%s-clang\nAR_%s=%s/llvm-ar\n' "$upper" "$tc" "$target" "$lower" "$tc" "$target" "$lower" "$tc" >> "$GITHUB_ENV"
 done

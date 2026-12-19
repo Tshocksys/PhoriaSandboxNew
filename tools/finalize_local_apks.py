@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set native API 26 minimum on non-Gradle Godot APK exports, then align/sign.
+"""Set native API 23 minimum on non-Gradle Godot APK exports, then align/sign.
 
 Example:
   python tools/finalize_local_apks.py --sdk "$ANDROID_HOME" \
@@ -15,7 +15,7 @@ import subprocess
 import zipfile
 
 
-def manifest_api26(data):
+def manifest_api23(data):
     data = bytearray(data)
     off, patched, strings = 8, 0, []
     while off < len(data):
@@ -45,7 +45,7 @@ def manifest_api26(data):
                 if strings[name] == 'minSdkVersion':
                     if data[pos + 15] != 16:
                         raise ValueError('Expected integer minSdkVersion')
-                    struct.pack_into('<I', data, pos + 16, 26)
+                    struct.pack_into('<I', data, pos + 16, 23)
                     patched += 1
         off += size
     if patched != 1:
@@ -57,7 +57,7 @@ def finalize(apk, sdk, version, keystore):
     tools = sdk / 'build-tools' / version
     unsigned, aligned = apk.with_suffix('.unsigned'), apk.with_suffix('.aligned')
     with zipfile.ZipFile(apk) as source, zipfile.ZipFile(unsigned, 'w') as dest:
-        manifest = manifest_api26(source.read('AndroidManifest.xml'))
+        manifest = manifest_api23(source.read('AndroidManifest.xml'))
         for entry in source.infolist():
             # Retain non-signature META-INF resources needed by Java libraries.
             if re.fullmatch(r'META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))', entry.filename, re.I):

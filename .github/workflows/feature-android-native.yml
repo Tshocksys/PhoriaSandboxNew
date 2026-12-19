@@ -33,11 +33,11 @@ jobs:
           if [[ "${{ matrix.bits }}" == 32 ]]; then
             echo 'BITS=32' >> "$GITHUB_ENV"
             echo 'TARGET=armv7-linux-androideabi' >> "$GITHUB_ENV"
-            echo 'CLANG=armv7a-linux-androideabi26-clang' >> "$GITHUB_ENV"
+            echo 'CLANG=armv7a-linux-androideabi23-clang' >> "$GITHUB_ENV"
           else
             echo 'BITS=64' >> "$GITHUB_ENV"
             echo 'TARGET=aarch64-linux-android' >> "$GITHUB_ENV"
-            echo 'CLANG=aarch64-linux-android26-clang' >> "$GITHUB_ENV"
+            echo 'CLANG=aarch64-linux-android23-clang' >> "$GITHUB_ENV"
           fi
       - uses: actions/checkout@v5
         with:
@@ -127,7 +127,7 @@ jobs:
           python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk"
           python3 tools/verify_optiphoria.py "$BITS" "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk" | tee /tmp/optiphoria-badging.log
-          grep -q "sdkVersion:'26'" /tmp/optiphoria-badging.log
+          grep -q "sdkVersion:'23'" /tmp/optiphoria-badging.log
           cd /tmp/optiphoria-out
           sha256sum *.apk > SHA256SUMS
       - name: Store verified ABI-specific native binaries on this branch
