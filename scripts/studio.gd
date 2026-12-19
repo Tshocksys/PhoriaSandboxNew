@@ -385,6 +385,20 @@ func _ready() -> void:
 	var saved_graphics:=ConfigFile.new()
 	if saved_graphics.load(PresentationSettings.PATH)!=OK or (not saved_graphics.has_section_key("preferences","graphics_style") and not saved_graphics.has_section_key("preferences","playroom_look")):
 		presentation_settings.select_style(2)
+	var memory_info:Dictionary=OS.get_memory_info()
+	var physical_memory:int=int(memory_info.get("physical",0))
+	var low_memory_android:=OS.get_name()=="Android" and physical_memory>0 and physical_memory<=2*1024*1024*1024
+	if low_memory_android:
+		frontend_active=false
+		render_scale=0.50
+		presentation_settings.select_style(0)
+		presentation_settings.values.shadows=false
+		presentation_settings.values.contact=false
+		presentation_settings.values.ssao=false
+		presentation_settings.values.msaa=false
+		presentation_settings.values.ui_blur=false
+		presentation_settings.values.fps=24.0
+		print("Low-memory Android profile: ",physical_memory," bytes; skipping menu preview")
 	GlassUI.set_blur_enabled(bool(presentation_settings.values.ui_blur))
 	# Schedule the frontend even if a native SDK fails to initialize.
 	if DisplayServer.get_name()=="headless" or "--studio-direct" in OS.get_cmdline_user_args():frontend_active=false
